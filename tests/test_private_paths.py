@@ -43,3 +43,11 @@ def test_copy_to_web_needs_clearance_of_that_exact_file(tmp_path: Path) -> None:
     cleared.write_text(hashlib.sha256(source.read_bytes()).hexdigest() + "  written permission\n")
     publish_cleared(source, target, cleared)
     assert target.read_bytes() == source.read_bytes()
+
+
+def test_a_commented_out_hash_no_longer_clears(tmp_path: Path) -> None:
+    source, cleared = tmp_path / "out.json", tmp_path / "c.txt"
+    source.write_text("{}")
+    cleared.write_text(f"# revoked {hashlib.sha256(source.read_bytes()).hexdigest()}\n")
+    with pytest.raises(ValueError, match="not cleared"):
+        publish_cleared(source, tmp_path / "web/a.json", cleared)

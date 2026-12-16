@@ -20,7 +20,9 @@ def require_private(path: Path) -> None:
 def publish_cleared(source: Path, target: Path, clearance: Path) -> Path:
     """Copy into a public folder only a file whose SHA-256 the owner has listed."""
     data = Path(source).read_bytes()
-    listed = Path(clearance).read_text().split() if Path(clearance).is_file() else []
+    lines = Path(clearance).read_text().splitlines() if Path(clearance).is_file() else []
+    # only the first word of an uncommented line counts, so "# <hash>" revokes it
+    listed = [line.split()[0] for line in lines if line.strip() and not line.lstrip().startswith("#")]
     if hashlib.sha256(data).hexdigest() not in listed:
         raise ValueError(f"not cleared for publication: {source} (see {clearance})")
     Path(target).parent.mkdir(parents=True, exist_ok=True)

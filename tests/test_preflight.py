@@ -73,3 +73,9 @@ def test_repeated_declaration_for_a_series_is_refused(tmp_path: Path) -> None:
 def test_malformed_files_become_blockers(tmp_path: Path, name: str, text: str) -> None:
     (snapshot(tmp_path) / name).write_text(text)
     assert preflight(tmp_path)["blockers"]
+
+
+def test_padded_series_name_is_not_silently_ignored(tmp_path: Path) -> None:
+    path = snapshot(tmp_path) / "sources.csv"
+    path.write_text(path.read_text() + "ca_equity ,price,x,no\n")
+    assert "more than once" in " ".join(preflight(tmp_path)["blockers"])

@@ -26,6 +26,7 @@ def declaration_problems(folder: Path) -> list[str]:
         return [f"sources.csv cannot be read: {error}"]
     if not {"series", "basis", "provider", "terms_reviewed"} <= set(frame.columns):
         return ["sources.csv needs columns series, basis, provider, terms_reviewed"]
+    frame = frame.apply(lambda column: column.str.strip())
     repeated = sorted(set(frame.series[frame.series.duplicated()]))
     rows = {r.series: r for r in frame.itertuples()}
     problems = [f"{series}: declared more than once in sources.csv" for series in repeated]
