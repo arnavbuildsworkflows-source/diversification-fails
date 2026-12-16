@@ -53,7 +53,7 @@ def _meta(inputs: Inputs, demo: bool) -> Meta:
     note = "SAMPLE: synthetic data" if demo else "Historical backtest; not investment advice"
     # Commit date, not wall-clock time, so reruns are identical.
     return Meta("scene1_market/1.0", "local/diversification-fails", release, commit,
-                _git("log", "-1", "--format=%cs"), inputs.source, note)
+                _git("log", "-1", "--date=short", "--format=%cd"), inputs.source, note)
 
 
 def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
