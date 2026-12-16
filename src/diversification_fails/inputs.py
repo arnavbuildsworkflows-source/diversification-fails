@@ -58,7 +58,7 @@ def load_inputs(folder: Path) -> Inputs:
     returns = log_returns(cad).assign(cash=cash_returns(wide["yield_percent"]))[ASSETS]
     returns = returns.drop(index=rejected.date, errors="ignore")
     quoted = prices.pivot(index="date", columns="series", values="price")
-    quoted = quoted.join(_series(folder / "usdcad.csv", "usdcad"), how="left")
+    quoted = quoted.join(_series(folder / "usdcad.csv", "usdcad"), how="outer")
     partial = {
         f"{day:%Y-%m-%d}": ", ".join(sorted(quoted.columns[quoted.loc[day].notna()]))
         for day in closures.intersection(quoted.index)

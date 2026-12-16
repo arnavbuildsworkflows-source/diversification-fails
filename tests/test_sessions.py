@@ -111,3 +111,13 @@ def test_each_forecast_records_where_its_window_starts(tmp_path):
     build(inputs, tmp_path, demo=True)
     table = pd.read_csv(tmp_path / "backtest.csv")
     assert sorted(set(table.window_start)) == [f"{d:%Y-%m-%d}" for d in inputs.returns.index[:2]]
+
+
+def test_a_closure_with_only_fx_quoted_is_reported_too(tmp_path):
+    days = weekdays("2024-01-08", "2024-01-12")
+    header = "date,series,price,currency"
+    write(tmp_path, days)
+    rows = [f"{d},{s},100,CAD" for d in days if d != "2024-01-10" for s in NAMES]
+    (tmp_path / "prices.csv").write_text("\n".join([header, *rows]))
+    (tmp_path / "closures.csv").write_text("date\n2024-01-10")
+    assert load_inputs(tmp_path).partial_closures == {"2024-01-10": "usdcad"}
