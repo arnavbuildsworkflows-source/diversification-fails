@@ -20,9 +20,9 @@ def main() -> None:
         inputs = synthetic_inputs() if demo else load_inputs(ROOT / "data/raw")
     except FileNotFoundError as error:
         raise SystemExit(f"{error}\nUse --demo for the synthetic run.")
-    if not demo:
-        snapshot_prices(ROOT / "data/raw", ROOT / "data/processed/market.duckdb")
     build(inputs, out, demo)
+    if not demo:  # after build, so a refused run stores nothing
+        snapshot_prices(ROOT / "data/raw", ROOT / "data/processed/market.duckdb")
     print(f"wrote {out}")
 
 

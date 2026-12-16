@@ -1,0 +1,2 @@
+# SHA-256 of each real output cleared in writing for publication, one per line, with the
+# permission it relies on. Empty: nothing is cleared.

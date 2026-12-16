@@ -56,3 +56,20 @@ def test_unreadable_values_are_reported_not_raised(tmp_path: Path) -> None:
     snapshot(tmp_path)
     (tmp_path / "usdcad.csv").write_text("date,usdcad\n2007-05-01,1.1\n2007-05-01,1.2\n")
     assert "duplicate" in " ".join(preflight(tmp_path)["blockers"])
+
+
+def test_repeated_declaration_for_a_series_is_refused(tmp_path: Path) -> None:
+    path = snapshot(tmp_path) / "sources.csv"
+    header, *rows = path.read_text().splitlines()
+    path.write_text("\n".join([header, "ca_equity,price,x,no", *rows]) + "\n")
+    assert "more than once" in " ".join(preflight(tmp_path)["blockers"])
+
+
+@pytest.mark.parametrize("name, text", [
+    ("sources.csv", ""),
+    ("usdcad.csv", "date,rate\n2007-05-01,1.1\n"),
+    ("tbill.csv", "date,yield_percent\n"),
+])
+def test_malformed_files_become_blockers(tmp_path: Path, name: str, text: str) -> None:
+    (snapshot(tmp_path) / name).write_text(text)
+    assert preflight(tmp_path)["blockers"]

@@ -87,3 +87,9 @@ For one date, convert a USD price with that date's usdcad and compare the log re
 ## Run
     uv run python pipelines/preflight.py
     uv run python pipelines/run.py          # needs a clean commit; output/production is private
+
+## Publication
+`output/production/` is private. `web/export_web.py` refuses to copy a real scene unless the
+SHA-256 of that exact file is listed in `docs/cleared_outputs.txt`, which is empty. Only
+`prices.csv` versions are kept in DuckDB; FX and bill files are identified by checksum in the
+run manifest.

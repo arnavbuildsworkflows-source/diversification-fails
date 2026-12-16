@@ -1,8 +1,9 @@
+import hashlib
 from pathlib import Path
 
 import pytest
 
-from riskcore.web import Meta, require_private, write_results
+from riskcore.web import Meta, publish_cleared, require_private, write_results
 
 
 def meta(version: str) -> Meta:
@@ -30,3 +31,15 @@ def test_only_demo_results_may_be_written_to_web(tmp_path: Path) -> None:
     assert not (tmp_path / "web").exists()
     write_results(meta("demo"), {}, schema, tmp_path / "web/a.json")
     write_results(meta("unreleased"), {}, schema, tmp_path / "output/a.json")
+
+
+def test_copy_to_web_needs_clearance_of_that_exact_file(tmp_path: Path) -> None:
+    source, target, cleared = tmp_path / "out.json", tmp_path / "web/a.json", tmp_path / "c.txt"
+    source.write_text('{"meta":{"version":"unreleased"}}')
+    cleared.write_text("# none\n")
+    with pytest.raises(ValueError, match="not cleared"):
+        publish_cleared(source, target, cleared)
+    assert not target.exists()
+    cleared.write_text(hashlib.sha256(source.read_bytes()).hexdigest() + "  written permission\n")
+    publish_cleared(source, target, cleared)
+    assert target.read_bytes() == source.read_bytes()

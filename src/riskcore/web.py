@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from dataclasses import asdict, dataclass
@@ -14,6 +15,17 @@ def require_private(path: Path) -> None:
     parts = {part.lower() for part in Path(path).resolve().parts}
     if parts & PUBLIC_FOLDERS:
         raise ValueError(f"private output may not be written to a public folder: {path}")
+
+
+def publish_cleared(source: Path, target: Path, clearance: Path) -> Path:
+    """Copy into a public folder only a file whose SHA-256 the owner has listed."""
+    data = Path(source).read_bytes()
+    listed = Path(clearance).read_text().split() if Path(clearance).is_file() else []
+    if hashlib.sha256(data).hexdigest() not in listed:
+        raise ValueError(f"not cleared for publication: {source} (see {clearance})")
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
+    Path(target).write_bytes(data)
+    return Path(target)
 
 
 @dataclass(frozen=True)

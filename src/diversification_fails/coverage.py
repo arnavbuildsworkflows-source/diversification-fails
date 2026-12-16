@@ -6,7 +6,7 @@ from diversification_fails.periods import CRISES
 
 
 def coverage(index: pd.DatetimeIndex, rejected: pd.DataFrame, window: int) -> dict[str, dict]:
-    """A window span is the calendar days covered by the `window` returns before a forecast."""
+    """A window span is the calendar days from the first to the last return date of a window."""
     spans = pd.Series(
         [(index[i - 1] - index[i - window]).days for i in range(window, len(index))],
         index=index[window:], dtype="float64",

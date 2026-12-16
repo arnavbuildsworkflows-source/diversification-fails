@@ -20,11 +20,15 @@ def declaration_problems(folder: Path) -> list[str]:
     path = folder / "sources.csv"
     if not path.is_file():
         return ["sources.csv missing: declare basis, provider and terms_reviewed per series"]
-    frame = pd.read_csv(path, dtype=str).fillna("")
+    try:
+        frame = pd.read_csv(path, dtype=str).fillna("")
+    except ValueError as error:
+        return [f"sources.csv cannot be read: {error}"]
     if not {"series", "basis", "provider", "terms_reviewed"} <= set(frame.columns):
         return ["sources.csv needs columns series, basis, provider, terms_reviewed"]
+    repeated = sorted(set(frame.series[frame.series.duplicated()]))
     rows = {r.series: r for r in frame.itertuples()}
-    problems = []
+    problems = [f"{series}: declared more than once in sources.csv" for series in repeated]
     for series, basis in BASIS.items():
         row = rows.get(series)
         if row is None or not row.provider:
@@ -48,8 +52,8 @@ def preflight(folder: Path) -> dict:
         return report
     try:
         inputs = load_inputs(folder)
-    except ValueError as error:
-        blockers.append(str(error))
+    except (ValueError, KeyError, TypeError) as error:
+        blockers.append(f"inputs cannot be loaded: {type(error).__name__}: {error}")
         return report
     report["coverage"] = coverage(inputs.returns.index, inputs.rejected, WINDOW)
     report["closures_with_quotes"] = inputs.partial_closures
