@@ -9,6 +9,7 @@ from pathlib import Path
 from diversification_fails.backtest import run_backtest
 from diversification_fails.correlation import calm_vs_crisis, diversification
 from diversification_fails.inputs import Inputs, load_inputs, synthetic_inputs
+from diversification_fails.models import MODELS
 from diversification_fails.outputs import (
     headline,
     write_app_data,
@@ -79,9 +80,10 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     write_app_data(out / "app_market.json", meta, table, periods, cov, regimes, by_portfolio)
     rates = ", ".join(f"{r.method} {r.rate:.2%}" for r in estimators.itertuples())
     crisis = periods[(periods.portfolio == "balanced") & periods.period.str.startswith("crisis")]
-    crisis_text = "; ".join(
-        f"{r.period[7:]} {r.model} {r.breaches}/{r.days}{' (thin)' if r.thin else ''}"
-        for r in crisis.itertuples()) or "No crisis window is covered by this sample."
+    crisis_rows = [["Window", *MODELS]]
+    for name, rows in crisis.groupby("period", sort=False):
+        cells = {r.model: f"{r.breaches}/{r.days}{' (thin)' if r.thin else ''}" for r in rows.itertuples()}
+        crisis_rows.append([name[7:], *[cells[m] for m in MODELS]])
     fits = table[(table.portfolio == "balanced") & (table.model == "mc_t")].fit_ok
     sections = {
         "Question": "Does the 99% one-day VaR hold up, in particular in a crisis?",
@@ -96,10 +98,10 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
         "Student-t fits": f"{int((fits == False).sum())} of {len(fits)} daily fits failed to "
                           "converge or hit a degrees-of-freedom bound.",
         "Historical quantile estimator": f"Linear is primary. Breach rates by estimator: {rates}.",
-        "Crisis windows (breaches/days)": crisis_text,
-        "Diversification (calm against crisis)": "; ".join(
-            f"{r.period.removeprefix('crisis_')} ({r.days} days): equity-bond correlation {r.rho:.2f}, largest "
-            f"eigenvalue share {r.first_share:.0%}" for r in regimes.itertuples()),
+        "Crisis windows (breaches/days)": crisis_rows if len(crisis) else "No crisis window is covered by this sample.",
+        "Diversification (calm against crisis)": [["Period", "Days", "Equity-bond correlation", "Eigenvalue share"]] + [
+            [r.period.removeprefix("crisis_"), str(r.days), f"{r.rho:.2f}", f"{r.first_share:.0%}"]
+            for r in regimes.itertuples()],
     }
     write_memo(out / "memo.pdf", periods, cards, sections, title)
     manifest = {

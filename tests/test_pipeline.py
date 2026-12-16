@@ -85,3 +85,11 @@ def test_weekly_cash_quote_is_carried_forward_but_not_indefinitely(tmp_path):
     # 2020-01-27 is more than 10 days after the only quote, so it is excluded and counted
     assert inputs.returns.index.day.tolist() == [3, 6] and inputs.excluded_dates == 1
     assert inputs.returns.cash.tolist() == pytest.approx([0.000099995, 0.000299955], abs=1e-9)
+
+
+def test_memo_uses_tables_and_does_not_repeat_boilerplate(demo):
+    from pypdf import PdfReader
+
+    text = " ".join(p.extract_text() for p in PdfReader(demo / "memo.pdf").pages)
+    assert text.count("No change indicated by this test") <= 1
+    assert "Eigenvalue share" in text and "Window" in text

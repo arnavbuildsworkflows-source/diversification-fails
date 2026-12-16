@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import (
     PageBreak,
     Paragraph,
@@ -81,7 +81,8 @@ def render_memo(
     def table(rows: list[list[str]]) -> Table:
         if not rows or len({len(row) for row in rows}) != 1:
             raise ValueError("a table needs rows of equal length")
-        cells = [[text(str(cell)) for cell in row] for row in rows]
+        small = ParagraphStyle("Cell", parent=styles["BodyText"], fontSize=8, leading=9.5, spaceBefore=0)
+        cells = [[Paragraph(escape(str(cell)), small) for cell in row] for row in rows]
         style = [("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("VALIGN", (0, 0), (-1, -1), "TOP")]
         return Table(cells, repeatRows=1, style=TableStyle(style))
 

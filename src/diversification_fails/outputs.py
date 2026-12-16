@@ -76,11 +76,11 @@ def _finding(card: Scorecard, test, row) -> Finding:
     return Finding(f"{LABELS[card.model]}: {test.name}", number, test.verdict, cause, fix)
 
 
-def write_memo(path: Path, periods, cards, sections: dict[str, str], title: str) -> None:
+def write_memo(path: Path, periods, cards, sections: dict, title: str) -> None:
     overall = periods[(periods.portfolio == "balanced") & (periods.period == "overall")]
     rows = {r.model: r for r in overall.itertuples()}
     findings = [_finding(c, t, rows[m]) for m, c in cards.items() for t in c.tests]
-    render_memo(title, list(cards.values()), findings, sections, path)
+    render_memo(title, list(cards.values()), findings, sections, path, compact=True)
 
 
 def write_app_data(path: Path, meta: Meta, table, periods, cov, regimes, by_portfolio) -> None:
