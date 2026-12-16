@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 from diversification_fails.pipeline import build, clear, load_inputs, synthetic_inputs
+from diversification_fails.preflight import declaration_problems
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -12,6 +13,8 @@ def main() -> None:
     demo = parser.parse_args().demo
     out = ROOT / "output" / ("demo" if demo else "production")
     clear(out)
+    if not demo and (problems := declaration_problems(ROOT / "data/raw")):
+        raise SystemExit("\n".join([*problems, "Run pipelines/preflight.py for the full list."]))
     try:
         inputs = synthetic_inputs() if demo else load_inputs(ROOT / "data/raw")
     except FileNotFoundError as error:
