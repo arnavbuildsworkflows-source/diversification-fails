@@ -120,3 +120,22 @@ def psi(train_scores: Sequence, test_scores: Sequence, edges: Sequence, eps: flo
 
     expected, actual = shares(train_scores), shares(test_scores)
     return float(np.sum((actual - expected) * np.log(actual / expected)))
+
+
+def mahalanobis_sq(errors: Sequence, cov: Sequence) -> np.ndarray:
+    """Squared distance of each error row; covariance must be symmetric positive definite."""
+    e, c = np.atleast_2d(np.asarray(errors, dtype=float)), np.asarray(cov, dtype=float)
+    if not np.allclose(c, c.T):
+        raise ValueError("covariance is not symmetric")
+    try:
+        lower = np.linalg.cholesky(c)
+    except np.linalg.LinAlgError as error:
+        raise ValueError("covariance is not positive definite") from error
+    return np.sum(np.linalg.solve(lower, e.T) ** 2, axis=0)
+
+
+def coverage_share(d2: Sequence, dof: int = 3, level: float = 0.95) -> tuple[int, float, float]:
+    d2 = np.asarray(d2, dtype=float)
+    if d2.size == 0 or not np.isfinite(d2).all():
+        raise ValueError("distances must be non-empty and finite")
+    return d2.size, float(np.mean(d2 <= chi2.ppf(level, dof))), level
