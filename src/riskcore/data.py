@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import duckdb
 import numpy as np
 import pandas as pd
 
@@ -39,3 +40,31 @@ def log_returns(prices: pd.DataFrame) -> pd.DataFrame:
     if prices.isna().any().any() or not (prices > 0).all().all():
         raise ValueError("missing or non-positive price")
     return np.log(prices).diff().iloc[1:]
+
+
+def cash_returns(annual_percent: pd.Series) -> pd.Series:
+    """Actual/365 accrual of the previous date's quote, as daily log returns."""
+    if annual_percent.isna().any():
+        raise ValueError("missing cash quote")
+    days = annual_percent.index.to_series().diff().dt.days
+    rate = annual_percent.shift(1) / 100
+    return np.log1p(rate * days / 365).iloc[1:]
+
+
+def store_prices(con: duckdb.DuckDBPyConnection, frame: pd.DataFrame, snapshot_id: str) -> None:
+    """Idempotent per (snapshot, series, date); a changed value needs a new snapshot id."""
+    con.execute(
+        "create table if not exists prices (snapshot varchar, date timestamp, series varchar,"
+        " price double, currency varchar, primary key (snapshot, series, date))"
+    )
+    con.register("incoming", frame[COLUMNS].assign(snapshot=snapshot_id))
+    changed = con.execute(
+        "select count(*) from incoming i join prices p using (snapshot, series, date)"
+        " where i.price != p.price or i.currency != p.currency"
+    ).fetchone()[0]
+    if changed:
+        raise ValueError(f"{changed} stored rows changed; use a new snapshot id")
+    con.execute(
+        "insert or ignore into prices select snapshot, date, series, price, currency from incoming"
+    )
+    con.unregister("incoming")
