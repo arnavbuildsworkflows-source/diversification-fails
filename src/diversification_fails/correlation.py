@@ -15,6 +15,8 @@ def first_share(correlation: np.ndarray) -> float:
 
 
 def _measures(returns: pd.DataFrame) -> dict:
+    if not np.isfinite(returns.to_numpy()).all():
+        raise ValueError("returns must be finite")
     spread = returns.max() - returns.min()
     moving = returns.loc[:, spread > 1e-12]  # a constant series has no correlation
     return {
