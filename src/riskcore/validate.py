@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 import numpy as np
 from scipy.special import xlogy
-from scipy.stats import chi2
+from scipy.stats import binomtest, chi2, norm, rankdata
 
 from riskcore.report import TestResult
 
@@ -62,3 +62,61 @@ def conditional_coverage(
     parts = _pof(b, p), _independence(b, segments)
     lr = None if None in parts else sum(parts)
     return _lr_result("conditional_coverage", lr, 2)
+
+
+def auc(y: Sequence, score: Sequence) -> float | None:
+    """P(score of a default > score of a non-default), ties counted as half."""
+    y = np.asarray(y, dtype=bool)
+    pos, neg = int(y.sum()), int((~y).sum())
+    if pos == 0 or neg == 0:
+        return None
+    ranks = rankdata(np.asarray(score, dtype=float))
+    return float((ranks[y].sum() - pos * (pos + 1) / 2) / (pos * neg))
+
+
+def gini(y: Sequence, score: Sequence) -> float | None:
+    value = auc(y, score)
+    return None if value is None else 2 * value - 1
+
+
+def ks(y: Sequence, score: Sequence) -> float | None:
+    y, score = np.asarray(y, dtype=bool), np.asarray(score, dtype=float)
+    if y.all() or not y.any():
+        return None
+    cuts = np.unique(score)
+    cdf_pos = np.searchsorted(np.sort(score[y]), cuts, side="right") / y.sum()
+    cdf_neg = np.searchsorted(np.sort(score[~y]), cuts, side="right") / (~y).sum()
+    return float(np.max(np.abs(cdf_pos - cdf_neg)))
+
+
+def binomial_calibration(defaults: int, n: int, mean_pd: float, alpha: float = 0.05) -> TestResult:
+    """Exact two-sided test. Using the bucket's mean PD approximates unequal PDs."""
+    if n == 0:
+        return TestResult("binomial_calibration", None, None, alpha, "unavailable")
+    p = float(binomtest(defaults, n, mean_pd).pvalue)
+    verdict = "pass" if p >= alpha else "fail"
+    return TestResult("binomial_calibration", defaults / n, p, alpha, verdict)
+
+
+def wilson_interval(k: int, n: int, level: float = 0.95) -> tuple[float, float] | None:
+    if n == 0:
+        return None
+    z = norm.ppf(0.5 + level / 2)
+    rate, shrink = k / n, 1 + z**2 / n
+    centre = (rate + z**2 / (2 * n)) / shrink
+    half = z * np.sqrt(rate * (1 - rate) / n + z**2 / (4 * n**2)) / shrink
+    return float(max(centre - half, 0.0)), float(min(centre + half, 1.0))
+
+
+def psi(train_scores: Sequence, test_scores: Sequence, edges: Sequence, eps: float = 1e-6) -> float:
+    """Edges are interior cut points frozen on training data; end bins are open."""
+
+    def shares(scores: Sequence) -> np.ndarray:
+        x = np.asarray(scores, dtype=float)
+        if x.size == 0 or not np.isfinite(x).all():
+            raise ValueError("scores must be non-empty and finite")
+        counts = np.bincount(np.searchsorted(edges, x, side="right"), minlength=len(edges) + 1)
+        return np.maximum(counts / x.size, eps)
+
+    expected, actual = shares(train_scores), shares(test_scores)
+    return float(np.sum((actual - expected) * np.log(actual / expected)))
