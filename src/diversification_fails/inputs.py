@@ -1,11 +1,12 @@
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from diversification_fails.portfolio import ASSETS
+from diversification_fails.sessions import complete_sessions
 from riskcore.data import align, cash_returns, log_returns, read_prices, to_cad
 
 FILES = ("prices.csv", "usdcad.csv", "tbill.csv")
@@ -17,6 +18,9 @@ class Inputs:
     source: str
     checksums: dict[str, str]
     excluded_dates: int
+    rejected: pd.DataFrame = field(
+        default_factory=lambda: pd.DataFrame({"date": pd.to_datetime([]), "missing": []})
+    )
 
 
 def _series(path: Path, column: str) -> pd.Series:
@@ -42,12 +46,18 @@ def load_inputs(folder: Path) -> Inputs:
     # The bill yield is published weekly: use the latest quote, at most 10 days old.
     quotes = _series(folder / "tbill.csv", "yield_percent")
     wide["yield_percent"] = quotes.reindex(wide.index, method="ffill", tolerance=pd.Timedelta("10D"))
-    start = max(wide[c].first_valid_index() for c in wide.columns)  # all series exist
-    wide, excluded = align(wide.loc[start:])
+    closures, files = pd.DatetimeIndex([]), FILES
+    if (folder / "closures.csv").is_file():  # without it, every gap is unresolved
+        closures = pd.DatetimeIndex(pd.read_csv(folder / "closures.csv", parse_dates=["date"]).date)
+        files = (*FILES, "closures.csv")
+    start = max(wide[c].first_valid_index() for c in wide.columns)
+    _, excluded = align(wide.loc[start:])
+    wide, rejected = complete_sessions(wide, closures, prices.date.max())
     cad = to_cad(wide[[a for a in ASSETS if a != "cash"]], wide["usdcad"], usd)
     returns = log_returns(cad).assign(cash=cash_returns(wide["yield_percent"]))[ASSETS]
-    sums = {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in FILES}
-    return Inputs(returns, "Local approved snapshot; see docs/data_sources.md", sums, len(excluded))
+    returns = returns.drop(index=rejected.date, errors="ignore")
+    sums = {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in files}
+    return Inputs(returns, "Local approved snapshot; see docs/data_sources.md", sums, len(excluded), rejected)
 
 
 def synthetic_inputs(days: int = 600, seed: int = 0) -> Inputs:
