@@ -1,0 +1,46 @@
+import json
+import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import jsonschema
+
+MAX_BYTES = 5_000_000
+
+
+@dataclass(frozen=True)
+class Meta:
+    schema: str
+    repo: str
+    version: str
+    commit: str
+    generated: str
+    source: str
+    note: str
+
+    def __post_init__(self) -> None:
+        if not all(asdict(self).values()):
+            raise ValueError("every meta field is required")
+        if not re.fullmatch(r"[0-9a-f]{7,40}", self.commit):
+            raise ValueError("commit must be a git hash")
+        if self.version == "demo" and "sample" not in self.note.lower():
+            raise ValueError("demo output must be labelled as sample data")
+
+
+def write_results(meta: Meta, payload: dict, schema_path: Path, out_path: Path) -> Path:
+    """Validate then replace atomically; an existing file survives any failure."""
+    document = {"meta": asdict(meta), **payload}
+    text = json.dumps(document, allow_nan=False, separators=(",", ":"))
+    try:
+        jsonschema.validate(document, json.loads(Path(schema_path).read_text()))
+    except jsonschema.ValidationError as error:
+        raise ValueError(f"schema check failed: {error.message}") from error
+    data = text.encode()
+    if len(data) >= MAX_BYTES:
+        raise ValueError(f"result is {len(data)} bytes; limit is under {MAX_BYTES}")
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = out_path.with_suffix(".tmp")
+    temporary.write_bytes(data)
+    temporary.replace(out_path)
+    return out_path
