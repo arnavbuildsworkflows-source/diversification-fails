@@ -94,8 +94,8 @@ def render_memo(
         return out
 
     story = [text(title, "Title")]
-    for card in scorecards:
-        story.append(text(f"{card.model}: {card.rating}"))
+    ratings = [f"{card.model}: {card.rating}" for card in scorecards]
+    story += [text("; ".join(ratings))] if compact else [text(r) for r in ratings]
     story += blocks(sections)
     story += [PageBreak(), text("Findings", "Heading1")]
     if compact and findings:

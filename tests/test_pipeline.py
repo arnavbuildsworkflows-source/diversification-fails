@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -93,3 +94,11 @@ def test_memo_uses_tables_and_does_not_repeat_boilerplate(demo):
     text = " ".join(p.extract_text() for p in PdfReader(demo / "memo.pdf").pages)
     assert text.count("No change indicated by this test") <= 1
     assert "Eigenvalue share" in text and "Window" in text
+
+
+def test_memo_still_fits_when_all_three_crisis_windows_are_covered(tmp_path):
+    starts = [("2007-01-01", 250), ("2008-09-02", 30), ("2020-02-21", 30), ("2022-01-04", 30)]
+    dates = pd.DatetimeIndex([d for start, n in starts for d in pd.bdate_range(start, periods=n)])
+    inputs = synthetic_inputs(len(dates))
+    build(replace(inputs, returns=inputs.returns.set_axis(dates)), tmp_path, demo=True)
+    assert (tmp_path / "memo.pdf").is_file()
