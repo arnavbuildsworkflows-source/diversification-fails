@@ -6,6 +6,14 @@ from pathlib import Path
 import jsonschema
 
 MAX_BYTES = 5_000_000
+PUBLIC_FOLDERS = {"web", "docs", "public", "static"}
+
+
+def require_private(path: Path) -> None:
+    """Refuse a private output inside a folder that is committed or served."""
+    parts = {part.lower() for part in Path(path).resolve().parts}
+    if parts & PUBLIC_FOLDERS:
+        raise ValueError(f"private output may not be written to a public folder: {path}")
 
 
 @dataclass(frozen=True)
@@ -29,6 +37,8 @@ class Meta:
 
 def write_results(meta: Meta, payload: dict, schema_path: Path, out_path: Path) -> Path:
     """Validate then replace atomically; an existing file survives any failure."""
+    if meta.version != "demo":
+        require_private(out_path)
     document = {"meta": asdict(meta), **payload}
     text = json.dumps(document, allow_nan=False, separators=(",", ":"))
     try:
