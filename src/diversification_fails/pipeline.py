@@ -10,7 +10,7 @@ from diversification_fails.backtest import run_backtest
 from diversification_fails.correlation import diversification
 from diversification_fails.inputs import Inputs, load_inputs, synthetic_inputs
 from diversification_fails.outputs import headline, write_app_data, write_memo, write_scene
-from diversification_fails.periods import summarize
+from diversification_fails.periods import gap_segments, summarize
 from diversification_fails.portfolio import PORTFOLIOS, portfolio_returns
 from diversification_fails.ratings import rate
 from diversification_fails.sensitivity import breach_rates
@@ -31,8 +31,9 @@ def scorecards(table) -> dict[str, Scorecard]:
     """Rating uses the balanced portfolio over the whole out-of-sample period (D10)."""
     cards = {}
     for model, group in table[table.portfolio == "balanced"].groupby("model", sort=False):
-        hits = group.sort_values("date").breach
-        tests = [kupiec(hits), christoffersen_independence(hits)]
+        group = group.sort_values("date")
+        hits, segments = group.breach, gap_segments(group.date)
+        tests = [kupiec(hits), christoffersen_independence(hits, segments)]
         cards[model] = Scorecard(model, tests, rate(tests))
     return cards
 
@@ -67,6 +68,7 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     crisis_text = "; ".join(
         f"{r.period[7:]} {r.model} {r.breaches}/{r.days}{' (thin)' if r.thin else ''}"
         for r in crisis.itertuples()) or "No crisis window is covered by this sample."
+    fits = table[(table.portfolio == "balanced") & (table.model == "mc_t")].fit_ok
     sections = {
         "Question": "Does the 99% one-day VaR hold up, in particular in a crisis?",
         "Data": f"{inputs.source}. {inputs.returns.index[0]:%Y-%m-%d} to "
@@ -76,6 +78,8 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
                   "10,000 seeded draws; Kupiec and Christoffersen independence tests.",
         "Assumptions and limitations": "Illustrative weights. Weighted log returns approximate "
             "portfolio returns. Expected Shortfall is reported but not backtested.",
+        "Student-t fits": f"{int((fits == False).sum())} of {len(fits)} daily fits failed to "
+                          "converge or hit a degrees-of-freedom bound.",
         "Historical quantile estimator": f"Linear is primary. Breach rates by estimator: {rates}.",
         "Crisis windows (breaches/days)": crisis_text,
     }

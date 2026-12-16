@@ -70,7 +70,8 @@ def _finding(card: Scorecard, test, row) -> Finding:
         cause = f"Significantly {side} breaches than 1%. The test alone does not identify why."
         fix = "Examine tail shape and window length on training data before any change."
     else:
-        cause = "Breaches cluster, or there were too few transitions to judge."
+        cause = "Breach days depend on the previous day (clustering or alternation), or "\
+                "there were too few transitions to judge."
         fix = "Consider volatility-responsive estimation, selected without the test period."
     return Finding(f"{LABELS[card.model]}: {test.name}", number, test.verdict, cause, fix)
 

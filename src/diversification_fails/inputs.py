@@ -34,13 +34,16 @@ def load_inputs(folder: Path) -> Inputs:
     prices = read_prices(folder / "prices.csv")
     if set(prices.series) != set(ASSETS) - {"cash"} or not set(prices.currency) <= {"CAD", "USD"}:
         raise ValueError("prices.csv must hold the five price assets in CAD or USD")
+    if (prices.groupby("series").currency.nunique() > 1).any():
+        raise ValueError("each series must use one currency")
     usd = sorted(set(prices.series[prices.currency == "USD"]))
     wide = prices.pivot(index="date", columns="series", values="price")
     wide = wide.join(_series(folder / "usdcad.csv", "usdcad"), how="outer")
     # The bill yield is published weekly: use the latest quote, at most 10 days old.
     quotes = _series(folder / "tbill.csv", "yield_percent")
     wide["yield_percent"] = quotes.reindex(wide.index, method="ffill", tolerance=pd.Timedelta("10D"))
-    wide, excluded = align(wide)
+    start = max(wide[c].first_valid_index() for c in wide.columns)  # all series exist
+    wide, excluded = align(wide.loc[start:])
     cad = to_cad(wide[[a for a in ASSETS if a != "cash"]], wide["usdcad"], usd)
     returns = log_returns(cad).assign(cash=cash_returns(wide["yield_percent"]))[ASSETS]
     sums = {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in FILES}

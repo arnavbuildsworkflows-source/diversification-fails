@@ -45,12 +45,27 @@ def _independence(breaches: np.ndarray, segments: Sequence | None) -> float | No
     return 2 * (markov - _loglik(n00 + n10, n01 + n11, pooled))
 
 
+def _flags(values: Sequence) -> np.ndarray:
+    """Accept only 0/1 or booleans; NaN must never count as an event."""
+    array = np.asarray(values)
+    if array.size and not (array.dtype == bool or np.isin(array, [0, 1]).all()):
+        raise ValueError("values must be 0/1 or boolean, with none missing")
+    return array.astype(bool)
+
+
+def _ranked(y: Sequence, score: Sequence) -> tuple[np.ndarray, np.ndarray]:
+    y, score = _flags(y), np.asarray(score, dtype=float)
+    if y.shape != score.shape or not np.isfinite(score).all():
+        raise ValueError("scores must be finite and match the outcomes")
+    return y, score
+
+
 def kupiec(breaches: Sequence, p: float = 0.01) -> TestResult:
-    return _lr_result("kupiec", _pof(np.asarray(breaches, dtype=bool), p), 1)
+    return _lr_result("kupiec", _pof(_flags(breaches), p), 1)
 
 
 def christoffersen_independence(breaches: Sequence, segments: Sequence | None = None) -> TestResult:
-    lr = _independence(np.asarray(breaches, dtype=bool), segments)
+    lr = _independence(_flags(breaches), segments)
     return _lr_result("christoffersen_independence", lr, 1)
 
 
@@ -58,7 +73,7 @@ def conditional_coverage(
     breaches: Sequence, p: float = 0.01, segments: Sequence | None = None
 ) -> TestResult:
     """Sum of the two statistics; coverage uses T days, independence T-1 transitions."""
-    b = np.asarray(breaches, dtype=bool)
+    b = _flags(breaches)
     parts = _pof(b, p), _independence(b, segments)
     lr = None if None in parts else sum(parts)
     return _lr_result("conditional_coverage", lr, 2)
@@ -66,11 +81,11 @@ def conditional_coverage(
 
 def auc(y: Sequence, score: Sequence) -> float | None:
     """P(score of a default > score of a non-default), ties counted as half."""
-    y = np.asarray(y, dtype=bool)
+    y, score = _ranked(y, score)
     pos, neg = int(y.sum()), int((~y).sum())
     if pos == 0 or neg == 0:
         return None
-    ranks = rankdata(np.asarray(score, dtype=float))
+    ranks = rankdata(score)
     return float((ranks[y].sum() - pos * (pos + 1) / 2) / (pos * neg))
 
 
@@ -80,7 +95,7 @@ def gini(y: Sequence, score: Sequence) -> float | None:
 
 
 def ks(y: Sequence, score: Sequence) -> float | None:
-    y, score = np.asarray(y, dtype=bool), np.asarray(score, dtype=float)
+    y, score = _ranked(y, score)
     if y.all() or not y.any():
         return None
     cuts = np.unique(score)

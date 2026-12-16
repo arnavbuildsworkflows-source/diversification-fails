@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from riskcore.validate import christoffersen_independence, conditional_coverage, kupiec
@@ -10,8 +11,19 @@ CRISES = {
 THIN_DAYS = 250
 
 
+def gap_segments(dates, max_days: int = 10) -> np.ndarray:
+    """Segment labels; a gap longer than max_days breaks the breach transition chain."""
+    steps = np.diff(np.asarray(dates, dtype="datetime64[D]")).astype(int)
+    return np.concatenate([[0], np.cumsum(steps > max_days)])
+
+
 def _row(period: str, hits: pd.Series) -> dict:
-    tests = (kupiec(hits), christoffersen_independence(hits), conditional_coverage(hits))
+    segments = gap_segments(hits.index)
+    tests = (
+        kupiec(hits),
+        christoffersen_independence(hits, segments),
+        conditional_coverage(hits, segments=segments),
+    )
     return {
         "period": period,
         "days": len(hits),
