@@ -16,7 +16,7 @@ def coverage(index: pd.DatetimeIndex, rejected: pd.DataFrame, window: int) -> di
     for name, (start, end) in periods.items():
         days = index.to_series()[start:end]
         lost = rejected.set_index("date").sort_index()[start:end]
-        series = lost.missing.str.split(", ").explode().value_counts()
+        series = lost.missing.astype(str).str.split(", ").explode().value_counts()
         longest = spans[start:end].max()
         report[name] = {
             "days": len(days),
