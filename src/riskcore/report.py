@@ -67,11 +67,12 @@ def render_memo(
     sections: dict[str, str | list[list[str]]],
     path: Path,
     compact: bool = False,
+    page_two: dict[str, str | list[list[str]]] | None = None,
 ) -> Path:
     """Page 1: summary and sections. Page 2: findings. Exactly two pages or an error.
 
     A list-of-rows section becomes a table (first row is the header). `compact` tabulates
-    findings and prints each distinct cause and fix once.
+    findings and prints each distinct cause and fix once. `page_two` sections follow them.
     """
     styles = getSampleStyleSheet()
 
@@ -86,11 +87,16 @@ def render_memo(
         style = [("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("VALIGN", (0, 0), (-1, -1), "TOP")]
         return Table(cells, repeatRows=1, style=TableStyle(style))
 
+    def blocks(content: dict) -> list:
+        out = []
+        for heading, body in content.items():
+            out += [text(heading, "Heading2"), text(body) if isinstance(body, str) else table(body)]
+        return out
+
     story = [text(title, "Title")]
     for card in scorecards:
         story.append(text(f"{card.model}: {card.rating}"))
-    for heading, body in sections.items():
-        story += [text(heading, "Heading2"), text(body) if isinstance(body, str) else table(body)]
+    story += blocks(sections)
     story += [PageBreak(), text("Findings", "Heading1")]
     if compact and findings:
         notes = list(dict.fromkeys((f.cause_or_limitation, f.fix) for f in findings))
@@ -107,6 +113,7 @@ def render_memo(
     for f in [] if compact else findings:
         story.append(text(f"{f.test}: {f.number}. Verdict: {f.verdict}", "Heading4"))
         story.append(text(f"Cause or limitation: {f.cause_or_limitation} Fix: {f.fix}"))
+    story += blocks(page_two or {})
     story.append(text("Rating thresholds are project choices, not regulatory limits."))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

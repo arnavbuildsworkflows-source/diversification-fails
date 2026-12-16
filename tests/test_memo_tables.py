@@ -28,3 +28,14 @@ def test_default_layout_is_unchanged(tmp_path):
 def test_ragged_table_is_refused(tmp_path):
     with pytest.raises(ValueError, match="table"):
         render_memo("T", [CARD], [], {"X": [["a", "b"], ["c"]]}, tmp_path / "m.pdf")
+
+
+def test_page_two_sections_follow_the_findings(tmp_path):
+    findings = [Finding("test", "n", "pass", "Cause.", "Fix.")]
+    out = render_memo(
+        "T", [CARD], findings, {"Data": "text"}, tmp_path / "m.pdf",
+        page_two={"Definition": "90 days past due", "Calibration": [["bucket"], ["7"]]},
+    )
+    first, second = pages(out)
+    assert "Definition" not in first
+    assert second.index("Cause.") < second.index("Definition") < second.index("bucket")
