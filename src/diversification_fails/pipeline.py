@@ -9,7 +9,12 @@ from pathlib import Path
 from diversification_fails.backtest import run_backtest
 from diversification_fails.correlation import diversification
 from diversification_fails.inputs import Inputs, load_inputs, synthetic_inputs
-from diversification_fails.outputs import headline, write_app_data, write_memo, write_scene
+from diversification_fails.outputs import (
+    headline,
+    write_app_data,
+    write_memo,
+    write_scene,
+)
 from diversification_fails.periods import gap_segments, summarize
 from diversification_fails.portfolio import PORTFOLIOS, portfolio_returns
 from diversification_fails.ratings import rate

@@ -4,7 +4,7 @@ import pytest
 
 from diversification_fails.inputs import load_inputs
 from diversification_fails.periods import gap_segments, summarize
-from riskcore.validate import auc, christoffersen_independence, kupiec, ks
+from riskcore.validate import auc, christoffersen_independence, ks, kupiec
 
 
 @pytest.mark.parametrize("y, score", [([1, 0], [np.nan, 0.1]), ([1, 0, 1], [0.1, 0.2]), ([np.nan, 0], [0.1, 0.2])])

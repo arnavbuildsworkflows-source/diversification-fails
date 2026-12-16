@@ -13,8 +13,8 @@ SCHEMA = {
 
 
 def meta(**changes):
-    values = dict(schema="t/1.0", repo="r", version="demo", commit="a1b2c3d",
-                  generated="2026-12-15", source="synthetic", note="SAMPLE synthetic data")
+    values = {"schema": "t/1.0", "repo": "r", "version": "demo", "commit": "a1b2c3d",
+                  "generated": "2026-12-15", "source": "synthetic", "note": "SAMPLE synthetic data"}
     return Meta(**(values | changes))
 
 

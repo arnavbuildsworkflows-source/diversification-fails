@@ -2,7 +2,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from diversification_fails.models import MODELS, Historical, MonteCarloNormal, MonteCarloT, Normal
+from diversification_fails.models import (
+    MODELS,
+    Historical,
+    MonteCarloNormal,
+    MonteCarloT,
+    Normal,
+)
 from diversification_fails.portfolio import PORTFOLIOS
 
 W = {"a": 0.5, "b": 0.5}

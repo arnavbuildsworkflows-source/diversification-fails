@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 import pytest
 
 from diversification_fails.correlation import diversification, first_share

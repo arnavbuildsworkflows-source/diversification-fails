@@ -1,4 +1,3 @@
-import pandas as pd
 import pytest
 
 from diversification_fails.backtest import run_backtest, windows
