@@ -2,12 +2,20 @@ import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import duckdb
 import numpy as np
 import pandas as pd
 
 from diversification_fails.portfolio import ASSETS
 from diversification_fails.sessions import complete_sessions
-from riskcore.data import align, cash_returns, log_returns, read_prices, to_cad
+from riskcore.data import (
+    align,
+    cash_returns,
+    log_returns,
+    read_prices,
+    store_prices,
+    to_cad,
+)
 
 FILES = ("prices.csv", "usdcad.csv", "tbill.csv")
 
@@ -29,6 +37,16 @@ def _series(path: Path, column: str) -> pd.Series:
     if series.index.has_duplicates or not np.isfinite(series).all():
         raise ValueError(f"duplicate dates or non-finite values in {path.name}")
     return series
+
+
+def snapshot_prices(folder: Path, database: Path) -> str:
+    """Keep each version of prices.csv in DuckDB, keyed by its SHA-256."""
+    path = folder / "prices.csv"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    database.parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(database)) as con:
+        store_prices(con, read_prices(path), digest)
+    return digest
 
 
 def load_inputs(folder: Path) -> Inputs:

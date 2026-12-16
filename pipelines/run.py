@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+from diversification_fails.inputs import snapshot_prices
 from diversification_fails.pipeline import build, clear, load_inputs, synthetic_inputs
 from diversification_fails.preflight import declaration_problems
 
@@ -19,6 +20,8 @@ def main() -> None:
         inputs = synthetic_inputs() if demo else load_inputs(ROOT / "data/raw")
     except FileNotFoundError as error:
         raise SystemExit(f"{error}\nUse --demo for the synthetic run.")
+    if not demo:
+        snapshot_prices(ROOT / "data/raw", ROOT / "data/processed/market.duckdb")
     build(inputs, out, demo)
     print(f"wrote {out}")
 
