@@ -19,6 +19,13 @@ class Inputs:
     excluded_dates: int
 
 
+def _series(path: Path, column: str) -> pd.Series:
+    series = pd.read_csv(path, parse_dates=["date"]).set_index("date")[column].sort_index()
+    if series.index.has_duplicates or series.isna().any():
+        raise ValueError(f"duplicate dates or missing values in {path.name}")
+    return series
+
+
 def load_inputs(folder: Path) -> Inputs:
     """Approved local snapshot. There is deliberately no fallback to other data."""
     missing = [name for name in FILES if not (folder / name).is_file()]
@@ -29,11 +36,10 @@ def load_inputs(folder: Path) -> Inputs:
         raise ValueError("prices.csv must hold the five price assets in CAD or USD")
     usd = sorted(set(prices.series[prices.currency == "USD"]))
     wide = prices.pivot(index="date", columns="series", values="price")
-    for name, column in (("usdcad.csv", "usdcad"), ("tbill.csv", "yield_percent")):
-        extra = pd.read_csv(folder / name, parse_dates=["date"]).set_index("date")[column]
-        if extra.index.has_duplicates:
-            raise ValueError(f"duplicate dates in {name}")
-        wide = wide.join(extra, how="outer")
+    wide = wide.join(_series(folder / "usdcad.csv", "usdcad"), how="outer")
+    # The bill yield is published weekly: use the latest quote, at most 10 days old.
+    quotes = _series(folder / "tbill.csv", "yield_percent")
+    wide["yield_percent"] = quotes.reindex(wide.index, method="ffill", tolerance=pd.Timedelta("10D"))
     wide, excluded = align(wide)
     cad = to_cad(wide[[a for a in ASSETS if a != "cash"]], wide["usdcad"], usd)
     returns = log_returns(cad).assign(cash=cash_returns(wide["yield_percent"]))[ASSETS]

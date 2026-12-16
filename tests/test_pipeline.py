@@ -73,3 +73,16 @@ def test_app_shows_portfolio_choice(demo, monkeypatch):
     app.selectbox[0].set_value("aggressive").run()
     app.radio[0].set_value("mc_t").run()
     assert not app.exception and "SAMPLE" in app.warning[0].value
+
+
+def test_weekly_cash_quote_is_carried_forward_but_not_indefinitely(tmp_path):
+    dates = ["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-27"]
+    names = ["ca_equity", "us_equity", "gov_bonds", "gold", "reit"]
+    rows = [f"{d},{s},100,CAD" for d in dates for s in names]
+    (tmp_path / "prices.csv").write_text("date,series,price,currency\n" + "\n".join(rows))
+    (tmp_path / "usdcad.csv").write_text("date,usdcad\n" + "\n".join(f"{d},1.3" for d in dates))
+    (tmp_path / "tbill.csv").write_text("date,yield_percent\n2019-12-31,3.65\n")
+    inputs = load_inputs(tmp_path)
+    # 2020-01-27 is more than 10 days after the only quote, so it is excluded and counted
+    assert inputs.returns.index.day.tolist() == [3, 6] and inputs.excluded_dates == 1
+    assert inputs.returns.cash.tolist() == pytest.approx([0.000099995, 0.000299955], abs=1e-9)
