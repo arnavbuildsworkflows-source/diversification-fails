@@ -22,7 +22,7 @@ Outputs go to output/demo or output/production: internal tables, scene1_market.j
 Four one-day 99% VaR models (parametric normal, historical, Monte Carlo normal, Monte Carlo Student-t), 97.5% Expected Shortfall, a 250-day window ending the day before each forecast, Kupiec and Christoffersen tests. Details and fixed choices: docs/method.md. Portfolio weights are illustrative assumptions.
 
 ## Real inputs (not included)
-data/raw/prices.csv (`date,series,price,currency` for ca_equity, us_equity, gov_bonds, gold, reit), usdcad.csv (`date,usdcad`), tbill.csv (`date,yield_percent`). Sources and terms: docs/data_sources.md. Downloads are manual until each source's terms are approved.
+data/raw/prices.csv (`date,series,price,currency` for ca_equity, us_equity, gov_bonds, gold, reit), usdcad.csv (`date,usdcad`), tbill.csv (`date,yield_percent`) and closures.csv (`date`, days with no joint session; docs/method.md). Sources and terms: docs/data_sources.md. Downloads are manual until each source's terms are approved.
 
 ## Ratings
 Pass: both tests p >= 0.05. Fail: either p < 0.01. Otherwise watch. Project choices, not regulatory limits.

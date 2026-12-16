@@ -1,9 +1,13 @@
+import json
 import math
+from dataclasses import replace
 
 import pandas as pd
 import pytest
 
-from diversification_fails.inputs import load_inputs
+from diversification_fails.inputs import load_inputs, synthetic_inputs
+from diversification_fails.periods import gap_segments
+from diversification_fails.pipeline import build
 
 NAMES = ["ca_equity", "us_equity", "gov_bonds", "gold", "reit"]
 
@@ -66,3 +70,20 @@ def test_closure_contradicted_by_complete_quotes_is_refused(tmp_path):
     days = weekdays("2024-01-08", "2024-01-10")
     with pytest.raises(ValueError, match="closure"):
         write(tmp_path, days, closures=["2024-01-09"])
+
+
+def test_transitions_are_not_joined_across_a_rejected_date():
+    dates = pd.to_datetime(["2020-01-02", "2020-01-03", "2020-01-07", "2020-01-08"])
+    assert gap_segments(dates).tolist() == [0, 0, 0, 0]
+    assert gap_segments(dates, breaks=pd.to_datetime(["2020-01-06"])).tolist() == [0, 0, 1, 1]
+
+
+def test_every_forecast_has_250_prior_valid_returns_and_rejections_are_saved(tmp_path):
+    inputs = synthetic_inputs(255)
+    holed = inputs.returns.drop(inputs.returns.index[100])
+    rejected = pd.DataFrame({"date": inputs.returns.index[[100]], "missing": "gold"})
+    build(replace(inputs, returns=holed, rejected=rejected), tmp_path, demo=True)
+    table = pd.read_csv(tmp_path / "backtest.csv")
+    assert set(table.n_train) == {250} and table.date.nunique() == 4
+    assert pd.read_csv(tmp_path / "rejected_intervals.csv").missing.tolist() == ["gold"]
+    assert json.loads((tmp_path / "manifest.json").read_text())["rejected_returns"] == 1

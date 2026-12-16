@@ -11,14 +11,17 @@ CRISES = {
 THIN_DAYS = 250
 
 
-def gap_segments(dates, max_days: int = 10) -> np.ndarray:
-    """Segment labels; a gap longer than max_days breaks the breach transition chain."""
-    steps = np.diff(np.asarray(dates, dtype="datetime64[D]")).astype(int)
-    return np.concatenate([[0], np.cumsum(steps > max_days)])
+def gap_segments(dates, max_days: int = 10, breaks=()) -> np.ndarray:
+    """Segment labels. A long gap or a rejected date in between breaks the transition chain."""
+    days = np.asarray(dates, dtype="datetime64[D]")
+    cut = np.diff(days).astype(int) > max_days
+    rejected = np.sort(np.asarray(breaks, dtype="datetime64[D]"))
+    cut |= np.diff(np.searchsorted(rejected, days)) > 0
+    return np.concatenate([[0], np.cumsum(cut)])
 
 
-def _row(period: str, hits: pd.Series) -> dict:
-    segments = gap_segments(hits.index)
+def _row(period: str, hits: pd.Series, breaks) -> dict:
+    segments = gap_segments(hits.index, breaks=breaks)
     tests = (
         kupiec(hits),
         christoffersen_independence(hits, segments),
@@ -37,7 +40,7 @@ def _row(period: str, hits: pd.Series) -> dict:
     }
 
 
-def summarize(backtest: pd.DataFrame) -> pd.DataFrame:
+def summarize(backtest: pd.DataFrame, breaks=()) -> pd.DataFrame:
     """Overall, by year and by crisis. Crisis and year rows overlap: never add them."""
     rows = []
     for (portfolio, model), group in backtest.groupby(["portfolio", "model"], sort=False):
@@ -46,7 +49,7 @@ def summarize(backtest: pd.DataFrame) -> pd.DataFrame:
         slices += [(str(year), part) for year, part in hits.groupby(hits.index.year)]
         slices += [(name, hits[start:end]) for name, (start, end) in CRISES.items()]
         rows += [
-            {"portfolio": portfolio, "model": model} | _row(name, part)
+            {"portfolio": portfolio, "model": model} | _row(name, part, breaks)
             for name, part in slices
             if len(part)
         ]

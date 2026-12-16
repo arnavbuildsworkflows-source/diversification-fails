@@ -33,7 +33,7 @@ def run_backtest(
                 ret, fit = realised[portfolio][date], model.fit_info
                 rows.append(
                     {"date": date, "portfolio": portfolio, "model": key, "ret": ret,
-                     "var": var, "es": es, "breach": bool(ret < var),
+                     "var": var, "es": es, "breach": bool(ret < var), "n_train": len(train),
                      "df": fit.df if fit else None,
                      "fit_ok": (fit.converged and not fit.at_bound) if fit else None}
                 )
