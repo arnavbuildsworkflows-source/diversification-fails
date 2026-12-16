@@ -7,7 +7,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from diversification_fails.backtest import run_backtest
-from diversification_fails.correlation import diversification
+from diversification_fails.correlation import calm_vs_crisis, diversification
 from diversification_fails.inputs import Inputs, load_inputs, synthetic_inputs
 from diversification_fails.outputs import (
     headline,
@@ -59,6 +59,7 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     meta = _meta(inputs, demo)
     table = run_backtest(inputs.returns, PORTFOLIOS, seed)
     periods, cov = summarize(table), diversification(inputs.returns)
+    regimes = calm_vs_crisis(cov)
     cards, title = scorecards(table), headline(periods, demo)
     balanced = portfolio_returns(inputs.returns, PORTFOLIOS["balanced"])
     estimators = breach_rates(balanced)
@@ -67,7 +68,9 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     periods.to_csv(out / "periods.csv", index=False)
     estimators.to_csv(out / "quantile_sensitivity.csv", index=False)
     write_scene(out / "scene1_market.json", meta, inputs.returns, table, cov, periods, cards, title)
-    write_app_data(out / "app_market.json", meta, table, periods)
+    cov.drop(columns="cov").to_csv(out / "diversification.csv", index=False)
+    ratings = {model: card.rating for model, card in cards.items()}
+    write_app_data(out / "app_market.json", meta, table, periods, cov, regimes, ratings)
     rates = ", ".join(f"{r.method} {r.rate:.2%}" for r in estimators.itertuples())
     crisis = periods[(periods.portfolio == "balanced") & periods.period.str.startswith("crisis")]
     crisis_text = "; ".join(
@@ -87,6 +90,9 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
                           "converge or hit a degrees-of-freedom bound.",
         "Historical quantile estimator": f"Linear is primary. Breach rates by estimator: {rates}.",
         "Crisis windows (breaches/days)": crisis_text,
+        "Diversification (calm against crisis)": "; ".join(
+            f"{r.period.removeprefix('crisis_')}: equity-bond correlation {r.rho:.2f}, largest "
+            f"eigenvalue share {r.first_share:.0%}" for r in regimes.itertuples()),
     }
     write_memo(out / "memo.pdf", periods, cards, sections, title)
     manifest = {

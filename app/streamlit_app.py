@@ -21,6 +21,7 @@ if data.get("schema") != "app_market/1.0":
 daily, periods = pd.DataFrame(data["daily"]), pd.DataFrame(data["periods"])
 portfolio = st.selectbox("Portfolio", ["balanced", "conservative", "aggressive"])
 model = st.radio("Model", ["normal", "hist", "mc_norm", "mc_t"], horizontal=True)
+st.metric("Rating (balanced portfolio, full period)", data["ratings"][model])
 view = daily[(daily.portfolio == portfolio) & (daily.model == model)]
 hits = view[view.breach]
 
@@ -36,3 +37,8 @@ selected = periods[(periods.portfolio == portfolio) & (periods.model == model)]
 st.subheader("Backtest by period")
 st.caption("Crisis and year rows overlap; do not add them.")
 st.dataframe(selected.drop(columns=["portfolio", "model"]), hide_index=True)
+
+st.subheader("Diversification")
+share = pd.DataFrame(data["diversification"]).set_index("date")
+st.line_chart(share.rename(columns={"rho": "equity-bond correlation", "first_share": "largest eigenvalue share"}))
+st.dataframe(pd.DataFrame(data["regimes"]), hide_index=True)

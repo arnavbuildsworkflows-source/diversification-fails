@@ -20,3 +20,19 @@ def test_rolling_output_ends_on_its_own_date(synthetic_returns):
 def test_constant_cash_is_dropped_and_counted(synthetic_returns):
     frame = synthetic_returns.iloc[:250].assign(cash=0.0)
     assert diversification(frame).n_assets.iloc[0] == 5
+
+
+def test_calm_against_crisis_by_hand():
+    import pandas as pd
+
+    from diversification_fails.correlation import calm_vs_crisis
+
+    table = pd.DataFrame({
+        "date": pd.to_datetime(["2019-06-03", "2020-03-02", "2020-03-03", "2021-06-01"]),
+        "rho": [0.1, -0.4, -0.2, 0.3],
+        "first_share": [0.3, 0.6, 0.8, 0.5],
+    })
+    out = calm_vs_crisis(table).set_index("period")
+    assert out.index.tolist() == ["calm", "crisis_2020"]
+    assert out.loc["calm", ["days", "rho", "first_share"]].tolist() == pytest.approx([2, 0.2, 0.4])
+    assert out.loc["crisis_2020", ["days", "rho", "first_share"]].tolist() == pytest.approx([2, -0.3, 0.7])
