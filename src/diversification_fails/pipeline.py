@@ -73,8 +73,10 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     inputs.rejected.to_csv(out / "rejected_intervals.csv", index=False)
     write_scene(out / "scene1_market.json", meta, inputs.returns, table, cov, periods, cards, title)
     cov.drop(columns="cov").to_csv(out / "diversification.csv", index=False)
-    ratings = {model: card.rating for model, card in cards.items()}
-    write_app_data(out / "app_market.json", meta, table, periods, cov, regimes, ratings)
+    by_portfolio = {
+        name: {m: c.rating for m, c in scorecards(table, name, breaks).items()} for name in PORTFOLIOS
+    }
+    write_app_data(out / "app_market.json", meta, table, periods, cov, regimes, by_portfolio)
     rates = ", ".join(f"{r.method} {r.rate:.2%}" for r in estimators.itertuples())
     crisis = periods[(periods.portfolio == "balanced") & periods.period.str.startswith("crisis")]
     crisis_text = "; ".join(

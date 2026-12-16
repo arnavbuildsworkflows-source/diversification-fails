@@ -21,7 +21,10 @@ if data.get("schema") != "app_market/1.0":
 daily, periods = pd.DataFrame(data["daily"]), pd.DataFrame(data["periods"])
 portfolio = st.selectbox("Portfolio", ["balanced", "conservative", "aggressive"])
 model = st.radio("Model", ["normal", "hist", "mc_norm", "mc_t"], horizontal=True)
-st.metric("Rating (balanced portfolio, full period)", data["ratings"][model])
+headline_column, selected_column = st.columns(2)
+headline_column.metric("Headline rating (balanced portfolio, full period)", data["ratings"][model])
+selected_rating = data.get("portfolio_ratings", {}).get(portfolio, {}).get(model, "unavailable")
+selected_column.metric(f"Selected rating ({portfolio} portfolio, full period)", selected_rating)
 view = daily[(daily.portfolio == portfolio) & (daily.model == model)]
 hits = view[view.breach]
 

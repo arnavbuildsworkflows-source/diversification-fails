@@ -83,7 +83,7 @@ def write_memo(path: Path, periods, cards, sections: dict[str, str], title: str)
     render_memo(title, list(cards.values()), findings, sections, path)
 
 
-def write_app_data(path: Path, meta: Meta, table, periods, cov, regimes, ratings) -> None:
+def write_app_data(path: Path, meta: Meta, table, periods, cov, regimes, by_portfolio) -> None:
     columns = ["date", "portfolio", "model", "ret", "var", "es", "breach"]
     daily = table[columns].assign(date=table.date.dt.strftime("%Y-%m-%d")).round(5)
     shares = cov[["date", "rho", "first_share"]].assign(date=cov.date.dt.strftime("%Y-%m-%d"))
@@ -91,5 +91,6 @@ def write_app_data(path: Path, meta: Meta, table, periods, cov, regimes, ratings
         {"schema": "app_market/1.0", "note": meta.note, "daily": daily.to_dict("records"),
          "periods": json.loads(periods.to_json(orient="records")),
          "diversification": shares.to_dict("records"),
-         "regimes": regimes.to_dict("records"), "ratings": ratings},
+         "regimes": regimes.to_dict("records"), "ratings": by_portfolio["balanced"],
+         "portfolio_ratings": by_portfolio},
         allow_nan=False))
