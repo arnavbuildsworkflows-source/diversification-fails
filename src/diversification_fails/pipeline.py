@@ -6,8 +6,9 @@ import subprocess
 from importlib.metadata import version
 from pathlib import Path
 
-from diversification_fails.backtest import run_backtest
+from diversification_fails.backtest import WINDOW, run_backtest
 from diversification_fails.correlation import calm_vs_crisis, diversification
+from diversification_fails.coverage import coverage
 from diversification_fails.inputs import Inputs, load_inputs, synthetic_inputs
 from diversification_fails.models import MODELS
 from diversification_fails.outputs import (
@@ -120,7 +121,8 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     manifest = {
         "commit": meta.commit, "demo": demo, "seed": seed, "input_sha256": inputs.checksums,
         "return_days": len(inputs.returns), "rejected_returns": len(inputs.rejected),
-        "closures_with_quotes": inputs.partial_closures, "python": platform.python_version(),
+        "closures_with_quotes": inputs.partial_closures,
+        "coverage": coverage(inputs.returns.index, inputs.rejected, WINDOW), "python": platform.python_version(),
         "packages": {p: version(p) for p in ("numpy", "pandas", "scipy")},
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
