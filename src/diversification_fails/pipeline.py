@@ -57,8 +57,21 @@ def _meta(inputs: Inputs, demo: bool) -> Meta:
                 _git("log", "-1", "--date=short", "--format=%cd"), inputs.source, note)
 
 
+OUTPUTS = (
+    "backtest.csv", "periods.csv", "quantile_sensitivity.csv", "rejected_intervals.csv",
+    "scene1_market.json", "diversification.csv", "app_market.json", "memo.pdf", "manifest.json",
+)
+
+
+def clear(out: Path) -> None:
+    """Remove an earlier run's files so a refused run cannot leave them looking current."""
+    for name in OUTPUTS:
+        (out / name).unlink(missing_ok=True)
+
+
 def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     out.mkdir(parents=True, exist_ok=True)
+    clear(out)
     meta = _meta(inputs, demo)
     table = run_backtest(inputs.returns, PORTFOLIOS, seed)
     breaks = inputs.rejected.date
@@ -106,7 +119,8 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     write_memo(out / "memo.pdf", periods, cards, sections, title)
     manifest = {
         "commit": meta.commit, "demo": demo, "seed": seed, "input_sha256": inputs.checksums,
-        "return_days": len(inputs.returns), "rejected_returns": len(inputs.rejected), "python": platform.python_version(),
+        "return_days": len(inputs.returns), "rejected_returns": len(inputs.rejected),
+        "closures_with_quotes": inputs.partial_closures, "python": platform.python_version(),
         "packages": {p: version(p) for p in ("numpy", "pandas", "scipy")},
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))

@@ -87,3 +87,27 @@ def test_every_forecast_has_250_prior_valid_returns_and_rejections_are_saved(tmp
     assert set(table.n_train) == {250} and table.date.nunique() == 4
     assert pd.read_csv(tmp_path / "rejected_intervals.csv").missing.tolist() == ["gold"]
     assert json.loads((tmp_path / "manifest.json").read_text())["rejected_returns"] == 1
+
+
+def test_a_refused_rerun_leaves_no_earlier_results(tmp_path):
+    inputs = synthetic_inputs(255)
+    build(inputs, tmp_path, demo=True)
+    (tmp_path / "keep.txt").write_text("not ours")
+    broken = inputs.returns.copy()
+    broken.iloc[-1, 0] = float("nan")
+    with pytest.raises(ValueError, match="missing"):
+        build(replace(inputs, returns=broken), tmp_path, demo=True)
+    assert [p.name for p in tmp_path.iterdir()] == ["keep.txt"]
+
+
+def test_quotes_on_a_declared_closure_are_reported(tmp_path):
+    days = weekdays("2024-01-08", "2024-01-12")
+    inputs = write(tmp_path, days, missing={"2024-01-10"}, closures=["2024-01-10"])
+    assert inputs.partial_closures == {"2024-01-10": "ca_equity, gov_bonds, reit, us_equity, usdcad"}
+
+
+def test_each_forecast_records_where_its_window_starts(tmp_path):
+    inputs = synthetic_inputs(252)
+    build(inputs, tmp_path, demo=True)
+    table = pd.read_csv(tmp_path / "backtest.csv")
+    assert sorted(set(table.window_start)) == [f"{d:%Y-%m-%d}" for d in inputs.returns.index[:2]]

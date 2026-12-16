@@ -40,7 +40,7 @@ def run_backtest(
                     raise ValueError(f"non-finite forecast for {portfolio} {key} on {date:%Y-%m-%d}")
                 rows.append(
                     {"date": date, "portfolio": portfolio, "model": key, "ret": ret,
-                     "var": var, "es": es, "breach": bool(breaches([ret], [var])[0]), "n_train": len(train),
+                     "var": var, "es": es, "breach": bool(breaches([ret], [var])[0]), "n_train": len(train), "window_start": train.index[0],
                      "df": fit.df if fit else None,
                      "fit_ok": (fit.converged and not fit.at_bound) if fit else None}
                 )

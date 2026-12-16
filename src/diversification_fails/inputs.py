@@ -21,6 +21,7 @@ class Inputs:
     rejected: pd.DataFrame = field(
         default_factory=lambda: pd.DataFrame({"date": pd.to_datetime([]), "missing": []})
     )
+    partial_closures: dict[str, str] = field(default_factory=dict)  # date -> series quoted
 
 
 def _series(path: Path, column: str) -> pd.Series:
@@ -56,8 +57,14 @@ def load_inputs(folder: Path) -> Inputs:
     cad = to_cad(wide[[a for a in ASSETS if a != "cash"]], wide["usdcad"], usd)
     returns = log_returns(cad).assign(cash=cash_returns(wide["yield_percent"]))[ASSETS]
     returns = returns.drop(index=rejected.date, errors="ignore")
+    quoted = prices.pivot(index="date", columns="series", values="price")
+    quoted = quoted.join(_series(folder / "usdcad.csv", "usdcad"), how="left")
+    partial = {
+        f"{day:%Y-%m-%d}": ", ".join(sorted(quoted.columns[quoted.loc[day].notna()]))
+        for day in closures.intersection(quoted.index)
+    }
     sums = {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in files}
-    return Inputs(returns, "Local approved snapshot; see docs/data_sources.md", sums, len(excluded), rejected)
+    return Inputs(returns, "Local approved snapshot; see docs/data_sources.md", sums, len(excluded), rejected, partial)
 
 
 def synthetic_inputs(days: int = 600, seed: int = 0) -> Inputs:
