@@ -14,8 +14,8 @@ def read_prices(path: Path) -> pd.DataFrame:
         raise ValueError("missing required field")
     if frame.duplicated(["series", "date"]).any():
         raise ValueError("duplicate series and date")
-    if not (frame["price"] > 0).all():
-        raise ValueError("prices must be positive")
+    if not ((frame["price"] > 0) & np.isfinite(frame["price"])).all():
+        raise ValueError("prices must be positive and finite")
     return frame[COLUMNS].sort_values(["series", "date"], ignore_index=True)
 
 

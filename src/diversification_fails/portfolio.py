@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 ASSETS = ["ca_equity", "us_equity", "gov_bonds", "gold", "reit", "cash"]
@@ -15,6 +16,7 @@ PORTFOLIOS = {
 
 def portfolio_returns(returns: pd.DataFrame, weights: dict[str, float]) -> pd.Series:
     """Weighted sum of log returns, rebalanced daily (approximation, see PRD)."""
-    if set(weights) != set(returns.columns) or abs(sum(weights.values()) - 1) > 1e-9:
-        raise ValueError("weights must name every asset column once and sum to one")
+    finite = np.isfinite(list(weights.values())).all()
+    if set(weights) != set(returns.columns) or not finite or abs(sum(weights.values()) - 1) > 1e-9:
+        raise ValueError("weights must name every asset column once, be finite and sum to one")
     return returns[list(weights)] @ pd.Series(weights)

@@ -20,6 +20,8 @@ def expected_coverage(dist, n: int = 250, p: float = 0.01, reps: int = 100_000, 
 
 def breach_rates(returns: pd.Series, window: int = 250, p: float = 0.01) -> pd.DataFrame:
     values = returns.to_numpy()
+    if not np.isfinite(values).all():
+        raise ValueError("returns must be finite")
     history, realised = sliding_window_view(values, window)[:-1], values[window:]
     rows = []
     for method in METHODS:

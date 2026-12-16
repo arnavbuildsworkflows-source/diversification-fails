@@ -25,8 +25,8 @@ class Inputs:
 
 def _series(path: Path, column: str) -> pd.Series:
     series = pd.read_csv(path, parse_dates=["date"]).set_index("date")[column].sort_index()
-    if series.index.has_duplicates or series.isna().any():
-        raise ValueError(f"duplicate dates or missing values in {path.name}")
+    if series.index.has_duplicates or not np.isfinite(series).all():
+        raise ValueError(f"duplicate dates or non-finite values in {path.name}")
     return series
 
 
