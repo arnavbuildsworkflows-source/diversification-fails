@@ -73,8 +73,8 @@ def render_memo(
         story += [text(heading, "Heading2"), text(body)]
     story += [PageBreak(), text("Findings", "Heading1")]
     for f in findings:
-        story.append(text(f"{f.test}: {f.number}. Verdict: {f.verdict}", "Heading3"))
-        story += [text(f"Cause or limitation: {f.cause_or_limitation}"), text(f"Fix: {f.fix}")]
+        story.append(text(f"{f.test}: {f.number}. Verdict: {f.verdict}", "Heading4"))
+        story.append(text(f"Cause or limitation: {f.cause_or_limitation} Fix: {f.fix}"))
     story.append(text("Rating thresholds are project choices, not regulatory limits."))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
