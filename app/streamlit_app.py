@@ -40,5 +40,6 @@ st.dataframe(selected.drop(columns=["portfolio", "model"]), hide_index=True)
 
 st.subheader("Diversification")
 share = pd.DataFrame(data["diversification"]).set_index("date")
+st.caption("Line: trailing 250-day windows by end date. Table: only the returns inside each period.")
 st.line_chart(share.rename(columns={"rho": "equity-bond correlation", "first_share": "largest eigenvalue share"}))
 st.dataframe(pd.DataFrame(data["regimes"]), hide_index=True)

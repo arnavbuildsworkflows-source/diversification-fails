@@ -59,7 +59,7 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     meta = _meta(inputs, demo)
     table = run_backtest(inputs.returns, PORTFOLIOS, seed)
     periods, cov = summarize(table), diversification(inputs.returns)
-    regimes = calm_vs_crisis(cov)
+    regimes = calm_vs_crisis(inputs.returns)
     cards, title = scorecards(table), headline(periods, demo)
     balanced = portfolio_returns(inputs.returns, PORTFOLIOS["balanced"])
     estimators = breach_rates(balanced)
@@ -91,7 +91,7 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
         "Historical quantile estimator": f"Linear is primary. Breach rates by estimator: {rates}.",
         "Crisis windows (breaches/days)": crisis_text,
         "Diversification (calm against crisis)": "; ".join(
-            f"{r.period.removeprefix('crisis_')}: equity-bond correlation {r.rho:.2f}, largest "
+            f"{r.period.removeprefix('crisis_')} ({r.days} days): equity-bond correlation {r.rho:.2f}, largest "
             f"eigenvalue share {r.first_share:.0%}" for r in regimes.itertuples()),
     }
     write_memo(out / "memo.pdf", periods, cards, sections, title)
