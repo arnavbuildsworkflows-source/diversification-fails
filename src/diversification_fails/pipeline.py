@@ -1,0 +1,88 @@
+"""One run produces every downstream file from the same internal result."""
+
+import json
+import platform
+import subprocess
+from importlib.metadata import version
+from pathlib import Path
+
+from diversification_fails.backtest import run_backtest
+from diversification_fails.correlation import diversification
+from diversification_fails.inputs import Inputs, load_inputs, synthetic_inputs
+from diversification_fails.outputs import headline, write_app_data, write_memo, write_scene
+from diversification_fails.periods import summarize
+from diversification_fails.portfolio import PORTFOLIOS, portfolio_returns
+from diversification_fails.ratings import rate
+from diversification_fails.sensitivity import breach_rates
+from riskcore.report import Scorecard
+from riskcore.validate import christoffersen_independence, kupiec
+from riskcore.web import Meta
+
+__all__ = ["build", "load_inputs", "synthetic_inputs"]
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _git(*args: str) -> str:
+    result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def scorecards(table) -> dict[str, Scorecard]:
+    """Rating uses the balanced portfolio over the whole out-of-sample period (D10)."""
+    cards = {}
+    for model, group in table[table.portfolio == "balanced"].groupby("model", sort=False):
+        hits = group.sort_values("date").breach
+        tests = [kupiec(hits), christoffersen_independence(hits)]
+        cards[model] = Scorecard(model, tests, rate(tests))
+    return cards
+
+
+def _meta(inputs: Inputs, demo: bool) -> Meta:
+    commit = _git("rev-parse", "HEAD")
+    release = "demo" if demo else _git("describe", "--exact-match", "--tags") or "unreleased"
+    if not demo and _git("status", "--porcelain"):
+        raise RuntimeError("commit all changes before a real-data run")
+    note = "SAMPLE: synthetic data" if demo else "Historical backtest; not investment advice"
+    # Commit date, not wall-clock time, so reruns are identical.
+    return Meta("scene1_market/1.0", "local/diversification-fails", release, commit,
+                _git("log", "-1", "--format=%cs"), inputs.source, note)
+
+
+def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    meta = _meta(inputs, demo)
+    table = run_backtest(inputs.returns, PORTFOLIOS, seed)
+    periods, cov = summarize(table), diversification(inputs.returns)
+    cards, title = scorecards(table), headline(periods, demo)
+    balanced = portfolio_returns(inputs.returns, PORTFOLIOS["balanced"])
+    estimators = breach_rates(balanced)
+
+    table.to_csv(out / "backtest.csv", index=False)
+    periods.to_csv(out / "periods.csv", index=False)
+    estimators.to_csv(out / "quantile_sensitivity.csv", index=False)
+    write_scene(out / "scene1_market.json", meta, inputs.returns, table, cov, periods, cards, title)
+    write_app_data(out / "app_market.json", meta, table, periods)
+    rates = ", ".join(f"{r.method} {r.rate:.2%}" for r in estimators.itertuples())
+    crisis = periods[(periods.portfolio == "balanced") & periods.period.str.startswith("crisis")]
+    crisis_text = "; ".join(
+        f"{r.period[7:]} {r.model} {r.breaches}/{r.days}{' (thin)' if r.thin else ''}"
+        for r in crisis.itertuples()) or "No crisis window is covered by this sample."
+    sections = {
+        "Question": "Does the 99% one-day VaR hold up, in particular in a crisis?",
+        "Data": f"{inputs.source}. {inputs.returns.index[0]:%Y-%m-%d} to "
+                f"{inputs.returns.index[-1]:%Y-%m-%d}; {len(inputs.returns)} return days; "
+                f"{inputs.excluded_dates} incomplete dates excluded. {meta.note}.",
+        "Method": "250-day trailing window ending the day before each forecast; four models; "
+                  "10,000 seeded draws; Kupiec and Christoffersen independence tests.",
+        "Assumptions and limitations": "Illustrative weights. Weighted log returns approximate "
+            "portfolio returns. Expected Shortfall is reported but not backtested.",
+        "Historical quantile estimator": f"Linear is primary. Breach rates by estimator: {rates}.",
+        "Crisis windows (breaches/days)": crisis_text,
+    }
+    write_memo(out / "memo.pdf", periods, cards, sections, title)
+    manifest = {
+        "commit": meta.commit, "demo": demo, "seed": seed, "input_sha256": inputs.checksums,
+        "return_days": len(inputs.returns), "python": platform.python_version(),
+        "packages": {p: version(p) for p in ("numpy", "pandas", "scipy")},
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1))

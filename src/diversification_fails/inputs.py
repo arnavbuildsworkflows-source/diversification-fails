@@ -1,0 +1,56 @@
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from diversification_fails.portfolio import ASSETS
+from riskcore.data import align, cash_returns, log_returns, read_prices, to_cad
+
+FILES = ("prices.csv", "usdcad.csv", "tbill.csv")
+
+
+@dataclass(frozen=True)
+class Inputs:
+    returns: pd.DataFrame
+    source: str
+    checksums: dict[str, str]
+    excluded_dates: int
+
+
+def load_inputs(folder: Path) -> Inputs:
+    """Approved local snapshot. There is deliberately no fallback to other data."""
+    missing = [name for name in FILES if not (folder / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"missing approved inputs in {folder}: {', '.join(missing)}")
+    prices = read_prices(folder / "prices.csv")
+    if set(prices.series) != set(ASSETS) - {"cash"} or not set(prices.currency) <= {"CAD", "USD"}:
+        raise ValueError("prices.csv must hold the five price assets in CAD or USD")
+    usd = sorted(set(prices.series[prices.currency == "USD"]))
+    wide = prices.pivot(index="date", columns="series", values="price")
+    for name, column in (("usdcad.csv", "usdcad"), ("tbill.csv", "yield_percent")):
+        extra = pd.read_csv(folder / name, parse_dates=["date"]).set_index("date")[column]
+        if extra.index.has_duplicates:
+            raise ValueError(f"duplicate dates in {name}")
+        wide = wide.join(extra, how="outer")
+    wide, excluded = align(wide)
+    cad = to_cad(wide[[a for a in ASSETS if a != "cash"]], wide["usdcad"], usd)
+    returns = log_returns(cad).assign(cash=cash_returns(wide["yield_percent"]))[ASSETS]
+    sums = {n: hashlib.sha256((folder / n).read_bytes()).hexdigest() for n in FILES}
+    return Inputs(returns, "Local approved snapshot; see docs/data_sources.md", sums, len(excluded))
+
+
+def synthetic_inputs(days: int = 600, seed: int = 0) -> Inputs:
+    """SYNTHETIC fat-tailed returns with an artificial turbulent spell. Not market data."""
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2019-01-02", periods=days)
+    vol = np.array([0.009, 0.010, 0.003, 0.008, 0.010, 0.00001])
+    common = rng.standard_normal((days, 1))
+    loading = np.array([0.7, 0.6, -0.2, 0.1, 0.6, 0.0])
+    shocks = loading * common + np.sqrt(1 - loading**2) * rng.standard_normal((days, 6))
+    shocks *= np.sqrt(3 / rng.chisquare(5, (days, 1)))
+    turbulent = (dates >= "2020-02-20") & (dates <= "2020-04-30")
+    shocks[turbulent] *= 3
+    returns = pd.DataFrame(shocks * vol, index=dates, columns=ASSETS)
+    return Inputs(returns, "SYNTHETIC generator, not market data", {}, 0)
