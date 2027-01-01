@@ -18,3 +18,10 @@ Weights are illustrative research assumptions, not advice. Order and names are u
 - Quantile: linear interpolation (type 7). VaR and ES are signed returns. Breach: return < VaR.
 - Window: exactly the 250 valid returns before the forecast date. Rejected dates are skipped, not restarted from, so a window can cover more than 250 sessions and has no age limit; `window_start` in backtest.csv shows its first date.
 - Crisis windows: 2008 = 2008-09-01..2009-03-31; 2020 = 2020-02-20..2020-04-30; 2022 = 2022-01-01..2022-12-31.
+
+## US study (`pipelines/run.py --us FOLDER`), fixed before its first run
+- Assets: us_equity (French Library market return = Mkt-RF + RF), us_treasury (10-year par bond repriced from FRED DGS10), cash (RF). USD, no currency conversion.
+- Weights (equity, Treasury, cash): conservative .30/.60/.10; balanced .60/.35/.05; aggressive .85/.10/.05. Illustrative.
+- Calendar: days on which both files have a value. Blank yields are holidays and are dropped, never filled. Returns are compounded across a day on which only one market traded.
+- Treasury return: docs/concepts.md. Maturity is reset to 10 years each day; roll-down, fees and bid-ask are ignored.
+- EWMA check: zero-mean normal VaR, variance decay 0.94 (RiskMetrics convention, not tuned), started from the first 250 returns. It is a side check on the balanced portfolio and does not enter the ratings.
