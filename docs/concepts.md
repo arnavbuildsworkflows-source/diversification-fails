@@ -29,7 +29,7 @@ Christoffersen's test asks a different question: does a breach today make a brea
 - Portfolio (log return): 0.60 x -0.09201 + 0.35 x 0.00337 + 0.05 x 0.00000 = **-0.0540**.
 - -0.0540 < -0.0236, so it is a breach: the loss was 2.3 times the VaR.
 
-The window still held mostly calm 2007-08 days, so sigma was far too small. That is the whole failure in one line.
+The 250-day window reached back to October 2007 and was dominated by calmer days, so sigma was far too small.
 
 ## The test by hand
 Normal model, all days: x = 116, T = 4,701, x/T = 0.0247.
