@@ -22,15 +22,16 @@ def headline(periods: pd.DataFrame, sample: bool) -> str:
     return f"SAMPLE (synthetic data): {text}" if sample else text
 
 
-def write_scene(path: Path, meta: Meta, returns, table, cov, periods, cards, title: str) -> None:
+def write_scene(path: Path, meta: Meta, inputs, table, cov, periods, cards, title: str) -> None:
+    x, y = (inputs.returns[name] for name in inputs.pair)
     balanced = table[table.portfolio == "balanced"]
     days = []
     for date, group in balanced.groupby("date"):
         by = group.set_index("model")
         days.append(
             {"d": f"{date:%Y-%m-%d}",
-             "x": round(float(returns.ca_equity[date]), 5),
-             "y": round(float(returns.gov_bonds[date]), 5),
+             "x": round(float(x[date]), 5),
+             "y": round(float(y[date]), 5),
              "p": round(float(by.ret.iloc[0]), 5),
              "var": {m: round(float(v), 5) for m, v in by["var"].items()},
              "breach": {m: int(v) for m, v in by.breach.items()}}
@@ -44,8 +45,7 @@ def write_scene(path: Path, meta: Meta, returns, table, cov, periods, cards, tit
         for r in overall.itertuples()
     ]
     payload = {
-        "axes": {"x": "Canadian equities daily return, CAD",
-                 "y": "Canadian government bonds daily return, CAD"},
+        "axes": inputs.axes,
         "portfolio": "balanced",
         "days": days,
         "cov": [{"d": f"{r.date:%Y-%m-%d}", "rho": r.rho, "cov": r.cov, "window": r.window}

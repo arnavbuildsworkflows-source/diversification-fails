@@ -6,7 +6,8 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from diversification_fails.portfolio import ASSETS
+from diversification_fails.correlation import PAIR
+from diversification_fails.portfolio import ASSETS, PORTFOLIOS
 from diversification_fails.sessions import complete_sessions
 from riskcore.data import (
     align,
@@ -18,6 +19,7 @@ from riskcore.data import (
 )
 
 FILES = ("prices.csv", "usdcad.csv", "tbill.csv")
+AXES = {"x": "Canadian equities daily return, CAD", "y": "Canadian government bonds daily return, CAD"}
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,9 @@ class Inputs:
         default_factory=lambda: pd.DataFrame({"date": pd.to_datetime([]), "missing": []})
     )
     partial_closures: dict[str, str] = field(default_factory=dict)  # date -> series quoted
+    portfolios: dict = field(default_factory=lambda: PORTFOLIOS)
+    pair: tuple[str, str] = PAIR  # the equity and bond columns compared and plotted
+    axes: dict = field(default_factory=lambda: AXES)
 
 
 def _series(path: Path, column: str) -> pd.Series:

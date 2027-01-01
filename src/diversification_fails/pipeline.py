@@ -6,6 +6,8 @@ import subprocess
 from importlib.metadata import version
 from pathlib import Path
 
+import pandas as pd
+
 from diversification_fails.backtest import WINDOW, run_backtest
 from diversification_fails.correlation import calm_vs_crisis, diversification
 from diversification_fails.coverage import coverage
@@ -18,9 +20,9 @@ from diversification_fails.outputs import (
     write_scene,
 )
 from diversification_fails.periods import gap_segments, summarize
-from diversification_fails.portfolio import PORTFOLIOS, portfolio_returns
+from diversification_fails.portfolio import portfolio_returns
 from diversification_fails.ratings import rate
-from diversification_fails.sensitivity import breach_rates
+from diversification_fails.sensitivity import breach_rates, ewma_var
 from riskcore.report import Scorecard
 from riskcore.validate import christoffersen_independence, kupiec
 from riskcore.web import Meta
@@ -59,7 +61,7 @@ def _meta(inputs: Inputs, demo: bool) -> Meta:
 
 
 OUTPUTS = (
-    "backtest.csv", "periods.csv", "quantile_sensitivity.csv", "rejected_intervals.csv",
+    "backtest.csv", "periods.csv", "quantile_sensitivity.csv", "ewma.csv", "rejected_intervals.csv",
     "scene1_market.json", "diversification.csv", "app_market.json", "memo.pdf", "manifest.json",
 )
 
@@ -74,30 +76,36 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
     out.mkdir(parents=True, exist_ok=True)
     clear(out)
     meta = _meta(inputs, demo)
-    table = run_backtest(inputs.returns, PORTFOLIOS, seed)
+    table = run_backtest(inputs.returns, inputs.portfolios, seed)
     breaks = inputs.rejected.date
-    periods, cov = summarize(table, breaks), diversification(inputs.returns)
-    regimes = calm_vs_crisis(inputs.returns)
+    periods, cov = summarize(table, breaks), diversification(inputs.returns, pair=inputs.pair)
+    regimes = calm_vs_crisis(inputs.returns, inputs.pair)
     cards, title = scorecards(table, breaks=breaks), headline(periods, demo)
-    balanced = portfolio_returns(inputs.returns, PORTFOLIOS["balanced"])
+    balanced = portfolio_returns(inputs.returns, inputs.portfolios["balanced"])
     estimators = breach_rates(balanced)
+    reactive = ewma_var(balanced, warmup=WINDOW)
+    ewma = summarize(pd.DataFrame({
+        "date": reactive.index, "portfolio": "balanced", "model": "ewma",
+        "breach": (balanced[reactive.index] < reactive).to_numpy()}), breaks)
 
     table.to_csv(out / "backtest.csv", index=False)
     periods.to_csv(out / "periods.csv", index=False)
     estimators.to_csv(out / "quantile_sensitivity.csv", index=False)
+    ewma.to_csv(out / "ewma.csv", index=False)
     inputs.rejected.to_csv(out / "rejected_intervals.csv", index=False)
-    write_scene(out / "scene1_market.json", meta, inputs.returns, table, cov, periods, cards, title)
+    write_scene(out / "scene1_market.json", meta, inputs, table, cov, periods, cards, title)
     cov.drop(columns="cov").to_csv(out / "diversification.csv", index=False)
     by_portfolio = {
-        name: {m: c.rating for m, c in scorecards(table, name, breaks).items()} for name in PORTFOLIOS
+        name: {m: c.rating for m, c in scorecards(table, name, breaks).items()} for name in inputs.portfolios
     }
     write_app_data(out / "app_market.json", meta, table, periods, cov, regimes, by_portfolio)
     rates = ", ".join(f"{r.method} {r.rate:.2%}" for r in estimators.itertuples())
     crisis = periods[(periods.portfolio == "balanced") & periods.period.str.startswith("crisis")]
-    crisis_rows = [["Window", *MODELS]]
+    reacts = {r.period: f"{r.breaches}/{r.days}" for r in ewma.itertuples()}
+    crisis_rows = [["Window", *MODELS, "ewma (check)"]]
     for name, rows in crisis.groupby("period", sort=False):
         cells = {r.model: f"{r.breaches}/{r.days}{' (thin)' if r.thin else ''}" for r in rows.itertuples()}
-        crisis_rows.append([name[7:], *[cells[m] for m in MODELS]])
+        crisis_rows.append([name[7:], *[cells[m] for m in MODELS], reacts[name]])
     fits = table[(table.portfolio == "balanced") & (table.model == "mc_t")].fit_ok
     sections = {
         "Question": "Does the 99% one-day VaR hold up, in particular in a crisis?",

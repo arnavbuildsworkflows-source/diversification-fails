@@ -7,7 +7,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
-path = Path(os.environ.get("APP_DATA", ROOT / "output/demo/app_market.json"))
+runs = [ROOT / f"output/{name}/app_market.json" for name in ("us", "demo")]
+path = Path(os.environ.get("APP_DATA", next((p for p in runs if p.is_file()), runs[-1])))
 st.title("Does VaR hold up in a crisis?")
 if not path.is_file():
     st.error("No results yet. Run: uv run python pipelines/run.py --demo")
