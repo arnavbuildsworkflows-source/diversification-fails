@@ -35,7 +35,7 @@ two consecutive complete sessions; other returns are rejected and counted.
 
 1. List TSX holidays and NYSE holidays from 2007-05 and take the union.
 2. The Bank of Canada publishes no rate on some days when exchanges may trade (in the current
-   file 30 September from recent years and 11 November). **Founder decision:** declare these as
+   file 30 September from recent years and 11 November). **Owner decision:** declare these as
    closures (recommended: the next return spans two days and no data is lost) or leave them
    undeclared (each costs two rejected returns).
 3. A declared closure with some quotes is listed under `closures_with_quotes`. Review it.

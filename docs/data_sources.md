@@ -15,7 +15,7 @@ The bill yield is carried to later dates for at most 10 days; older gaps exclude
 ### FX transition
 82 common days, 2017-01-03 to 2017-04-28. ln(FXUSDCAD / noon): mean -0.97 bp, sd 11.9 bp, largest 59 bp. Daily returns: correlation 0.93, sd of difference 16.6 bp against 43 bp return sd. The two measure different times of day, so CAD returns of foreign assets differ in timing before and after the splice.
 
-## Price series: NOT APPROVED, founder action
+## Price series: NOT APPROVED, owner action
 Needed: total-return daily prices from no later than 2007-05 for ca_equity, us_equity, gov_bonds, gold, reit.
 
 | Asset | Candidate | History | Open question |
