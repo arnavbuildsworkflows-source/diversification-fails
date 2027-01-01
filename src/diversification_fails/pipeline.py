@@ -99,7 +99,8 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
         name: {m: c.rating for m, c in scorecards(table, name, breaks).items()} for name in inputs.portfolios
     }
     write_app_data(out / "app_market.json", meta, table, periods, cov, regimes, by_portfolio)
-    rates = ", ".join(f"{r.method} {r.rate:.2%}" for r in estimators.itertuples())
+    low, high = estimators.rate.min(), estimators.rate.max()
+    linear = float(estimators.set_index("method").rate["linear"])
     crisis = periods[(periods.portfolio == "balanced") & periods.period.str.startswith("crisis")]
     reacts = {r.period: f"{r.breaches}/{r.days}" for r in ewma.itertuples()}
     crisis_rows = [["Window", *MODELS, "ewma (check)"]]
@@ -117,9 +118,9 @@ def build(inputs: Inputs, out: Path, demo: bool, seed: int = 0) -> None:
                   "10,000 seeded draws; Kupiec and Christoffersen independence tests.",
         "Assumptions and limitations": "Illustrative weights. Weighted log returns approximate "
             "portfolio returns. Expected Shortfall is reported but not backtested.",
-        "Student-t fits": f"{int((fits == False).sum())} of {len(fits)} daily fits failed to "
-                          "converge or hit a degrees-of-freedom bound.",
-        "Historical quantile estimator": f"Linear is primary. Breach rates by estimator: {rates}.",
+        "Model notes": f"Student-t: {int((fits == False).sum())} of {len(fits)} daily fits failed or hit a "
+                       f"degrees-of-freedom bound. Historical VaR breach rate by quantile estimator: {low:.2%} to "
+                       f"{high:.2%} (linear, the primary, {linear:.2%}).",
         "Crisis windows (breaches/days)": crisis_rows if len(crisis) else "No crisis window is covered by this sample.",
         "Diversification (calm against crisis)": [["Period", "Days", "Equity-bond correlation", "Eigenvalue share"]] + [
             [r.period.removeprefix("crisis_"), str(r.days), f"{r.rho:.2f}", f"{r.first_share:.0%}"]
